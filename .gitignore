@@ -1,0 +1,14 @@
+# ---- 官方题包数据：官方明文「仅用于本赛事，不得外传/公开发布」→ 绝不入库 ----
+data/
+zips/
+开发自测包/
+正式盲评包/
+*.csv
+*.xlsx
+*.zip
+# ---- 运行产物 ----
+result/
+out/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
