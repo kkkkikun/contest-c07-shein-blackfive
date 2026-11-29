@@ -87,33 +87,46 @@ python -m pip install -r requirements.txt   # 仅需 numpy>=1.26,<3
 
 ### 3.3 运行
 
+依赖仅 `numpy`；全流程**纯确定性**（无随机数），同一份数据重复运行产出逐字节相同的 CSV。
+
 ```bash
-# 估计需求参数（从 90 天历史反推）
-python -m src.fit --data 开发自测包 --out artifacts/demand_fit.json
+# 开发包：拟合并求解，产出开发用定价方案
+python -m src --data 开发自测包 --out out/pricing_dev.csv
 
-# 求解定价策略
-python -m src.optimize --data 开发自测包 --fit artifacts/demand_fit.json \
-    --out artifacts/pricing_dev.csv
-
-# 生成正式盲评包的最终提交件
-python -m src.emit --data 正式盲评包 --fit artifacts/demand_fit.json \
-    --out result/pricing.csv
+# 正式盲评包：同一套代码，重新拟合并生成最终提交件
+python -m src --data 正式盲评包 --out result/pricing.csv
 
 # 官方格式与毛利检查（**必须在正式盲评包目录下运行**）
-cd 正式盲评包 && python check_submission.py ../result/pricing.csv
+cd 正式盲评包 && python check_submission.py ../../result/pricing.csv
 ```
+
+`python -m src --data <包目录> --out <输出CSV>` 的步骤为：
+读取 `history.csv` / `promo_skus.csv` / `constraints.json` → 估计需求参数（`src/demand.py`）
+→ 在补贴硬约束下求解折扣档（`src/solver.py`）→ 写出提交件 CSV（`src/emit.py`）。
+
+加 `--check` 可在求解后自动调用官方 `check_submission.py`（在该包目录下运行）。
+加 `--no-guard` 可关闭预算护栏（**仅用于诊断对照，不得用于提交**）。
 
 > 官方说明：开发包可在本地不限次自测（不计正式成绩）；
 > **正式盲评包不含需求参数，不提供试分反馈**，最终成绩由主办方统一评分。
+>
+> ⚠️ **CSV 必须由代码直接写出**：官方明确警告两种导出会使整份文件无效 ——
+> ①用 pandas 导出时漏了 `index=False`，第一列变成空表头的行号；
+> ②经 Excel 另存，日期被改写成 `YYYY/MM/DD`。本仓的写出函数直接写字节、保持 ISO 日期串。
+>
+> ⚠️ **最终 CSV 的官方格式检查必须在正式盲评包目录下运行**（`check_submission.py` 依赖该目录的数据文件）。
 
 ### 3.4 产物
 
 | 路径 | 内容 |
 |---|---|
 | `result/pricing.csv` | 最终 7 天定价方案（UTF-8、表头 `sku_id,date,discount`、7000 行、≤2 MiB） |
-| `artifacts/demand_fit.json` | 从历史估计的需求参数与诊断 |
-| `docs/method.md` | 方法与实验记录 |
+| `out/pricing_dev.csv` | 开发包上的定价方案（供复现核验与对照） |
+| `docs/method.md` | 方法说明与实验记录 |
 | `docs/ai_collaboration.md` | AI 协作记录（官方模板《AI 协作记录》逐节填写） |
+
+> 运行产物（`out/`、`result/`）已在 `.gitignore` 中排除 —— 它们由题包数据生成，
+> 按官方条款不应随本仓分发；复现者用上面的命令在本地重新生成即可。
 
 ---
 
@@ -124,7 +137,11 @@ contest-c07-shein-blackfive/
 ├── README.md              ← 本文件
 ├── NOTICE.md              ← AI 工具与来源声明
 ├── requirements.txt       ← 依赖锁（numpy>=1.26,<3）
-├── src/                   ← 源码（fit / optimize / emit / pipeline）
+├── src/
+│   ├── demand.py          ← 需求估计器（从 90 天历史反推弹性与基量）
+│   ├── solver.py          ← 预算护栏 + 拉格朗日坐标上升求解器
+│   ├── emit.py            ← 提交件写出 + 官方检查调用
+│   └── __main__.py        ← 命令行入口（python -m src）
 ├── docs/                  ← 方法说明、实验记录、AI 协作记录
 └── .gitignore             ← **排除一切题包数据与运行产物**
 ```
